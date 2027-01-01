@@ -18,6 +18,11 @@ public class Hook implements IXposedHookLoadPackage {
     static final String RECENTS_CLASS = "com.android.quickstep.views.RecentsView";
     static final String[] LAYOUT_METHODS = {"updatePageOffsets", "computeScroll"};
 
+    // saat kartu dihapus, tumpukan dijeda sebentar supaya tidak bertabrakan dengan animasi launcher
+    static final String[] DISMISS_METHODS = {"dismiss"};
+    static final long DISMISS_PAUSE_MS = 700;
+    private static volatile long pauseUntil = 0L;
+
     private static XSharedPreferences prefs;
     private static StackLayout.Params cached;
     private static long lastRead;
@@ -47,6 +52,7 @@ public class Hook implements IXposedHookLoadPackage {
             protected void afterHookedMethod(MethodHookParam param) {
                 try {
                     if (!cls.isInstance(param.thisObject)) return;
+                    if (System.currentTimeMillis() < pauseUntil) return;
                     StackLayout.Params p = params();
                     if (!p.enabled) return;
                     StackLayout.apply((ViewGroup) param.thisObject, p);
@@ -57,6 +63,14 @@ public class Hook implements IXposedHookLoadPackage {
         };
 
         for (String name : LAYOUT_METHODS) hookByName(cls, name, hook);
+
+        XC_MethodHook dismissHook = new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                pauseUntil = System.currentTimeMillis() + DISMISS_PAUSE_MS;
+            }
+        };
+        for (String name : DISMISS_METHODS) hookByName(cls, name, dismissHook);
         XposedBridge.log("KaaStack: hook aktif di " + RECENTS_CLASS);
     }
 
