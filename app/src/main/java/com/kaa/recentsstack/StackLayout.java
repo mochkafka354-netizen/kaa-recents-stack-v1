@@ -99,6 +99,7 @@ public class StackLayout {
     }
 
     private static void roundCorners(View v, float radiusPx) {
+        v.setElevation(0f);
         v.setClipToOutline(true);
         v.setOutlineProvider(new ViewOutlineProvider() {
             @Override

@@ -1,6 +1,10 @@
 package com.kaa.recentsstack;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
+import android.widget.Toast;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -82,6 +86,14 @@ public class SettingsActivity extends Activity {
         });
         root.addView(reset);
 
+        Button restart = new Button(this);
+        restart.setText("Restart launcher");
+        restart.setOnClickListener(v -> restartLauncher());
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.setMargins(0, dp(8), 0, 0);
+        root.addView(restart, rlp);
+
         scroll.addView(root);
         setContentView(scroll);
         refreshPreview();
@@ -132,6 +144,31 @@ public class SettingsActivity extends Activity {
         if (Config.K_PEEK.equals(key) || Config.K_STEP.equals(key)) return v + " %";
         if (Config.K_RADIUS.equals(key)) return v + " dp";
         return String.valueOf(v);
+    }
+
+    private static final String LAUNCHER_PKG = "com.transsion.XOSLauncher";
+
+    private void restartLauncher() {
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                Process pr = Runtime.getRuntime().exec(
+                        new String[]{"su", "-c", "am force-stop " + LAUNCHER_PKG});
+                ok = pr.waitFor() == 0;
+            } catch (Exception ignored) {
+            }
+            final boolean done = ok;
+            runOnUiThread(() -> {
+                if (done) {
+                    Toast.makeText(this, "Launcher di-restart", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Tanpa root. Paksa henti launcher dari info app.", Toast.LENGTH_LONG).show();
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + LAUNCHER_PKG));
+                    startActivity(i);
+                }
+            });
+        }).start();
     }
 
     private int dp(int v) {
