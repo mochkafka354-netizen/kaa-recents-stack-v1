@@ -2,7 +2,7 @@ package com.kaa.recentsstack;
 
 import android.content.SharedPreferences;
 import android.graphics.Outline;
-import android.util.Log;
+import de.robv.android.xposed.XposedBridge;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -232,15 +232,28 @@ public class StackLayout {
     }
 
     // debug: catat semua child RecentsView saat jumlahnya berubah, supaya nama view bayangan ketahuan
+    // debug: catat seluruh tree RecentsView ke log Xposed (LSPosed > Logs), tanpa adb.
     private static void dumpChildren(ViewGroup rv) {
         if (!Config.DEBUG) return;
-        for (int i = 0; i < rv.getChildCount(); i++) {
-            View c = rv.getChildAt(i);
-            Log.i(TAG, "child " + i + " " + c.getClass().getName()
-                    + " id=" + entryName(c)
-                    + " bounds=" + c.getLeft() + "," + c.getTop() + "," + c.getRight() + "," + c.getBottom()
-                    + " elev=" + c.getElevation()
-                    + " vis=" + c.getVisibility());
+        XposedBridge.log(TAG + " ---- dump RecentsView, child=" + rv.getChildCount() + " ----");
+        dumpTree(rv, 0);
+    }
+
+    private static void dumpTree(View v, int depth) {
+        if (depth > 4) return;
+        StringBuilder ind = new StringBuilder();
+        for (int i = 0; i < depth; i++) ind.append("  ");
+        XposedBridge.log(TAG + " " + ind + v.getClass().getSimpleName()
+                + " id=" + entryName(v)
+                + " xy=" + (int) v.getX() + "," + (int) v.getY()
+                + " wh=" + v.getWidth() + "x" + v.getHeight()
+                + " sc=" + String.format("%.2f", v.getScaleX())
+                + " elev=" + v.getElevation()
+                + " alpha=" + String.format("%.2f", v.getAlpha())
+                + " vis=" + v.getVisibility());
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) dumpTree(g.getChildAt(i), depth + 1);
         }
     }
 
