@@ -10,7 +10,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class Hook implements IXposedHookLoadPackage {
 
-    static final String TARGET_PKG = "com.transsion.hilauncher"; // cek ulang
+    static final String TARGET_PKG = "com.transsion.XOSLauncher"; // cek ulang
     // GANTI dengan hasil jadx:
     static final String RECENTS_CLASS = "TODO.RecentsView";
     static final String LAYOUT_METHOD = "updatePageOffsets";
