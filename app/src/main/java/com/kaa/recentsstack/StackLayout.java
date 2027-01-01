@@ -8,8 +8,8 @@ import android.view.ViewOutlineProvider;
 
 public class StackLayout {
 
-    // true: task pertama di recents jadi kartu paling depan. Ganti ke false kalau urutannya terbalik.
-    static final boolean FRONT_IS_FIRST = true;
+    // jarak antar kartu di layar, relatif terhadap lebar kartu
+    static final float GAP = 0.08f;
 
     public static class Params {
         public boolean enabled;
@@ -38,46 +38,63 @@ public class StackLayout {
         float density = rv.getResources().getDisplayMetrics().density;
         float radiusPx = p.radiusDp * density;
         int span = Math.max(1, p.cards - 1);
-        float viewW = rv.getWidth();
-        float viewH = rv.getHeight();
+        float viewCx = rv.getWidth() / 2f;
         int scrollX = rv.getScrollX();
 
-        for (int depth = 0; depth < count; depth++) {
-            int idx = FRONT_IS_FIRST ? depth : (count - 1 - depth);
-            View card = rv.getChildAt(idx);
+        for (int i = 0; i < count; i++) {
+            View card = rv.getChildAt(i);
+            float cw = card.getWidth();
+            float ch = card.getHeight();
+            if (cw <= 0 || ch <= 0) continue;
 
+            // posisi pusat kartu saat ini di layar, dari layout asli launcher
+            float natCx = card.getLeft() + cw / 2f - scrollX;
+            float spacing = cw * (1f + GAP);
+            // k < 0: kartu di kiri fokus, k >= 0: kartu fokus dan kanan
+            float k = (natCx - viewCx) / spacing;
+
+            card.setPivotX(cw / 2f);
+            card.setPivotY(ch / 2f);
+            roundCorners(card, radiusPx);
+
+            if (k >= 0f) {
+                // fokus dan kanan: posisi asli, hanya dibulatkan
+                card.setVisibility(View.VISIBLE);
+                card.setScaleX(1f);
+                card.setScaleY(1f);
+                card.setTranslationX(0f);
+                card.setTranslationY(0f);
+                card.setAlpha(1f);
+                card.setZ(p.cards + 1);
+                continue;
+            }
+
+            float depth = -k;
             if (depth >= p.cards) {
                 card.setVisibility(View.INVISIBLE);
                 continue;
             }
             card.setVisibility(View.VISIBLE);
 
-            float cw = card.getWidth();
-            float ch = card.getHeight();
-            if (cw <= 0 || ch <= 0) continue;
-
-            float n = depth / (float) span;
+            // posisi tumpukan untuk lapisan ini
+            float dc = Math.min(depth, p.cards - 1);
+            float n = dc / span;
             float t = (float) Math.pow(n, p.curve);
-            float k = t * span;
-            float s = Math.max(0.3f, 1f - k * p.stepFrac);
-            float tx = -k * p.peekFrac * cw;
+            float layers = t * span;
+            float stackScale = Math.max(0.3f, 1f - layers * p.stepFrac);
+            float stackCx = viewCx - layers * p.peekFrac * cw;
 
-            // posisi tujuan pusat kartu di layar
-            float targetCx = viewW / 2f + tx;
-            float targetCy = viewH / 2f;
-            // posisi pusat kartu saat ini di layar (tanpa translasi)
-            float curCx = card.getLeft() + cw / 2f - scrollX;
-            float curCy = card.getTop() + ch / 2f;
+            // blend dari posisi asli ke tumpukan, supaya saat digeser tidak loncat
+            float w = Math.min(1f, depth);
+            float scale = 1f + (stackScale - 1f) * w;
+            float finalCx = natCx + (stackCx - natCx) * w;
 
-            card.setPivotX(cw / 2f);
-            card.setPivotY(ch / 2f);
-            card.setScaleX(s);
-            card.setScaleY(s);
-            card.setTranslationX(targetCx - curCx);
-            card.setTranslationY(targetCy - curCy);
+            card.setScaleX(scale);
+            card.setScaleY(scale);
+            card.setTranslationX(finalCx - natCx);
+            card.setTranslationY(0f);
             card.setAlpha(1f);
-            card.setZ(count - depth);
-            roundCorners(card, radiusPx);
+            card.setZ(p.cards - dc + 1);
         }
     }
 
