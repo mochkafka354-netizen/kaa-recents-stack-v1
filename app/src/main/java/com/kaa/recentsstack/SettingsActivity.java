@@ -4,11 +4,11 @@ import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
 public class SettingsActivity extends Activity {
@@ -27,26 +27,30 @@ public class SettingsActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("Pengaturan Recent Stack");
+        title.setText("Recent Stack");
         title.setTextSize(22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setPadding(0, 0, 0, dp(8));
         root.addView(title);
 
-        TextView note = new TextView(this);
-        note.setText("Perubahan langsung tersimpan. Buka recent apps di launcher untuk melihat hasilnya.");
-        note.setPadding(0, 0, 0, dp(16));
-        root.addView(note);
+        Switch sw = new Switch(this);
+        sw.setText("Aktifkan tumpukan");
+        sw.setChecked(sp.getBoolean(Config.K_ENABLED, Config.DEF_ENABLED));
+        sw.setOnCheckedChangeListener((b, checked) ->
+                sp.edit().putBoolean(Config.K_ENABLED, checked).apply());
+        sw.setPadding(0, dp(8), 0, dp(8));
+        root.addView(sw);
 
         addSlider(root, Config.K_CARDS, "Jumlah kartu", 2, 8, Config.DEF_CARDS);
-        addSlider(root, Config.K_OFFSET, "Jarak antar kartu (dp)", 0, 40, Config.DEF_OFFSET);
-        addSlider(root, Config.K_SCALE, "Pengecilan per lapis (%)", 0, 15, Config.DEF_SCALE);
+        addSlider(root, Config.K_RADIUS, "Radius sudut kartu (dp)", 0, 60, Config.DEF_RADIUS);
+        addSlider(root, Config.K_PEEK, "Lebar intipan kartu belakang (%)", 0, 50, Config.DEF_PEEK);
+        addSlider(root, Config.K_STEP, "Pengecilan per lapis (%)", 0, 15, Config.DEF_STEP);
         addSlider(root, Config.K_CURVE, "Kelengkungan", 5, 30, Config.DEF_CURVE);
-        addSlider(root, Config.K_WIDTH, "Lebar tumpukan (%)", 50, 100, Config.DEF_WIDTH);
 
         TextView hint = new TextView(this);
-        hint.setText("Kelengkungan: di bawah 1.0 = membulat, 1.0 = lurus, di atas 1.0 = runcing ke belakang.");
-        hint.setPadding(0, dp(8), 0, dp(16));
+        hint.setText("Kelengkungan: di bawah 1.0 = membulat, 1.0 = lurus, di atas 1.0 = runcing.\n"
+                + "Setelah mengubah pengaturan, paksa henti launcher atau restart HP.");
+        hint.setPadding(0, dp(12), 0, dp(16));
         root.addView(hint);
 
         Button reset = new Button(this);
@@ -88,6 +92,8 @@ public class SettingsActivity extends Activity {
 
     private String format(String key, int v) {
         if (Config.K_CURVE.equals(key)) return String.format("%.1f", v / 10f);
+        if (Config.K_PEEK.equals(key) || Config.K_STEP.equals(key)) return v + " %";
+        if (Config.K_RADIUS.equals(key)) return v + " dp";
         return String.valueOf(v);
     }
 
