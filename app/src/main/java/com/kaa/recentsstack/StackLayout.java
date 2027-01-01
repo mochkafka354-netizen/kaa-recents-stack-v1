@@ -5,7 +5,9 @@ import android.graphics.Outline;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -142,6 +144,42 @@ public class StackLayout {
             LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
         }
         mirrorBackgrounds(rv, scrollX);
+        applyTitles(rv, scrollX, viewCx);
+    }
+
+    // kartu depan: nama + ikon. kartu belakang: hanya ikon (nama disembunyikan).
+    private static void applyTitles(ViewGroup rv, int scrollX, float viewCx) {
+        ArrayList<View> titles = new ArrayList<>();
+        collectTitles(rv, titles);
+        for (View title : titles) {
+            View owner = title;
+            while (owner.getParent() instanceof View && owner.getParent() != rv) {
+                owner = (View) owner.getParent();
+            }
+            if (owner.getParent() != rv) continue;
+
+            float ocx = owner.getLeft() + owner.getWidth() / 2f + owner.getTranslationX() - scrollX;
+            boolean focus = Math.abs(ocx - viewCx) < owner.getWidth() * 0.5f;
+            float alpha = focus ? 1f : 0f;
+            setTextAlpha(title, alpha);
+        }
+    }
+
+    private static void collectTitles(View v, ArrayList<View> out) {
+        if (v.getClass().getName().contains("IconTitleView")) out.add(v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectTitles(g.getChildAt(i), out);
+        }
+    }
+
+    private static void setTextAlpha(View v, float alpha) {
+        if (v instanceof TextView) {
+            v.setAlpha(alpha);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) setTextAlpha(g.getChildAt(i), alpha);
+        }
     }
 
     private static boolean takenOver(View card) {
