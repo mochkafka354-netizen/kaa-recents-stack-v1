@@ -17,6 +17,9 @@ public class StackLayout {
     // kartu lain tidak disentuh, supaya animasi launcher tidak terganggu.
     private static final Map<View, Boolean> STACKED = new WeakHashMap<>();
     private static final Map<View, Boolean> HIDDEN = new WeakHashMap<>();
+    // nilai transform terakhir yang kita tulis, untuk deteksi animasi launcher
+    private static final Map<View, float[]> LAST = new WeakHashMap<>();
+    private static int lastCount = -1;
 
     public static class Params {
         public boolean enabled;
@@ -48,6 +51,11 @@ public class StackLayout {
         float viewCx = rv.getWidth() / 2f;
         int scrollX = rv.getScrollX();
 
+        if (count != lastCount) {
+            resetStacked(rv);
+            lastCount = count;
+        }
+
         for (int i = 0; i < count; i++) {
             View card = rv.getChildAt(i);
             if (isBackground(card)) continue;
@@ -59,10 +67,20 @@ public class StackLayout {
             float spacing = cw * (1f + GAP);
             float k = (natCx - viewCx) / spacing;
 
+            if (STACKED.containsKey(card) && takenOver(card)) {
+                // launcher sedang menganimasikan kartu ini (misalnya dihapus): lepaskan
+                STACKED.remove(card);
+                LAST.remove(card);
+                card.setScaleX(1f);
+                card.setScaleY(1f);
+                continue;
+            }
+
             if (k >= 0f) {
                 // kartu fokus dan kanan: jangan sentuh kecuali dulu pernah ditumpuk
                 if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
                 if (STACKED.remove(card) != null) {
+                    LAST.remove(card);
                     card.setScaleX(1f);
                     card.setScaleY(1f);
                     card.setTranslationX(0f);
@@ -102,8 +120,34 @@ public class StackLayout {
             card.setZ(p.cards - dc + 1);
             roundCorners(card, radiusPx);
             STACKED.put(card, Boolean.TRUE);
+            LAST.put(card, new float[]{finalCx - natCx, 0f, scale});
         }
         mirrorBackgrounds(rv, scrollX);
+    }
+
+    private static boolean takenOver(View card) {
+        float[] l = LAST.get(card);
+        if (l == null) return false;
+        return Math.abs(card.getTranslationX() - l[0]) > 1f
+                || Math.abs(card.getTranslationY() - l[1]) > 1f
+                || Math.abs(card.getScaleX() - l[2]) > 0.01f;
+    }
+
+    private static void resetStacked(ViewGroup rv) {
+        for (int i = 0; i < rv.getChildCount(); i++) {
+            View c = rv.getChildAt(i);
+            if (!STACKED.containsKey(c)) continue;
+            boolean animated = takenOver(c);
+            c.setScaleX(1f);
+            c.setScaleY(1f);
+            if (!animated) {
+                c.setTranslationX(0f);
+                c.setTranslationY(0f);
+            }
+            c.setClipToOutline(false);
+        }
+        STACKED.clear();
+        LAST.clear();
     }
 
     private static boolean isBackground(View v) {
