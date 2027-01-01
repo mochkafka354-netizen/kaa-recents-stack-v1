@@ -13,11 +13,8 @@ public class StackLayout {
 
     static final float GAP = 0.08f;
 
-    // kartu yang sedang ditumpuk atau disembunyikan oleh modul.
-    // kartu lain tidak disentuh, supaya animasi launcher tidak terganggu.
     private static final Map<View, Boolean> STACKED = new WeakHashMap<>();
     private static final Map<View, Boolean> HIDDEN = new WeakHashMap<>();
-    // nilai transform terakhir yang kita tulis, untuk deteksi animasi launcher
     private static final Map<View, float[]> LAST = new WeakHashMap<>();
     private static int lastCount = -1;
 
@@ -28,6 +25,7 @@ public class StackLayout {
         public float peekFrac;
         public float stepFrac;
         public float curve;
+        public float widthFactor;
 
         public static Params from(SharedPreferences sp) {
             Params p = new Params();
@@ -37,6 +35,7 @@ public class StackLayout {
             p.peekFrac = sp.getInt(Config.K_PEEK, Config.DEF_PEEK) / 100f;
             p.stepFrac = sp.getInt(Config.K_STEP, Config.DEF_STEP) / 100f;
             p.curve = sp.getInt(Config.K_CURVE, Config.DEF_CURVE) / 10f;
+            p.widthFactor = sp.getInt(Config.K_WIDTH, Config.DEF_WIDTH) / 100f;
             return p;
         }
     }
@@ -68,7 +67,7 @@ public class StackLayout {
             float k = (natCx - viewCx) / spacing;
 
             if (STACKED.containsKey(card) && takenOver(card)) {
-                // launcher sedang menganimasikan kartu ini (misalnya dihapus): lepaskan
+                // launcher sedang menganimasikan kartu ini: lepaskan
                 STACKED.remove(card);
                 LAST.remove(card);
                 card.setScaleX(1f);
@@ -76,8 +75,8 @@ public class StackLayout {
                 continue;
             }
 
-            if (k >= 0f) {
-                // kartu fokus dan kanan: jangan sentuh kecuali dulu pernah ditumpuk
+            if (k >= 0.5f) {
+                // kartu kanan: posisi asli
                 if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
                 if (STACKED.remove(card) != null) {
                     LAST.remove(card);
@@ -88,6 +87,27 @@ public class StackLayout {
                     card.setAlpha(1f);
                     card.setClipToOutline(false);
                 }
+                continue;
+            }
+
+            card.setPivotX(cw / 2f);
+            card.setPivotY(ch / 2f);
+
+            if (k >= 0f) {
+                // kartu fokus: ke tengah dan dilebarkan. w = 1 di fokus, 0 di k = 0.5
+                if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
+                float w = 1f - 2f * k;
+                float finalCx = natCx + (viewCx - natCx) * w;
+                float sx = 1f + (p.widthFactor - 1f) * w;
+                card.setScaleX(sx);
+                card.setScaleY(1f);
+                card.setTranslationX(finalCx - natCx);
+                card.setTranslationY(0f);
+                card.setAlpha(1f);
+                card.setZ(p.cards + 2);
+                roundCorners(card, radiusPx);
+                STACKED.put(card, Boolean.TRUE);
+                LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
                 continue;
             }
 
@@ -109,10 +129,9 @@ public class StackLayout {
             float w = Math.min(1f, depth);
             float scale = 1f + (stackScale - 1f) * w;
             float finalCx = natCx + (stackCx - natCx) * w;
+            float sx = scale * (1f + (p.widthFactor - 1f) * w);
 
-            card.setPivotX(cw / 2f);
-            card.setPivotY(ch / 2f);
-            card.setScaleX(scale);
+            card.setScaleX(sx);
             card.setScaleY(scale);
             card.setTranslationX(finalCx - natCx);
             card.setTranslationY(0f);
@@ -120,7 +139,7 @@ public class StackLayout {
             card.setZ(p.cards - dc + 1);
             roundCorners(card, radiusPx);
             STACKED.put(card, Boolean.TRUE);
-            LAST.put(card, new float[]{finalCx - natCx, 0f, scale});
+            LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
         }
         mirrorBackgrounds(rv, scrollX);
     }
@@ -160,13 +179,11 @@ public class StackLayout {
         }
     }
 
-    // view background kartu ikut mengikuti transform kartu terdekatnya
     private static void mirrorBackgrounds(ViewGroup rv, int scrollX) {
         int n = rv.getChildCount();
         for (int i = 0; i < n; i++) {
             View bg = rv.getChildAt(i);
             if (!isBackground(bg)) continue;
-
             float bgCx = bg.getLeft() + bg.getWidth() / 2f - scrollX;
             View best = null;
             float bestD = Float.MAX_VALUE;
@@ -180,7 +197,6 @@ public class StackLayout {
                 }
             }
             if (best == null) continue;
-
             bg.setPivotX(bg.getWidth() / 2f);
             bg.setPivotY(bg.getHeight() / 2f);
             bg.setScaleX(best.getScaleX());

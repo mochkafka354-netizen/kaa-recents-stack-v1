@@ -71,6 +71,7 @@ public class SettingsActivity extends Activity {
         addSlider(root, Config.K_PEEK, "Lebar intipan kartu belakang (%)", 0, 50, Config.DEF_PEEK);
         addSlider(root, Config.K_STEP, "Pengecilan per lapis (%)", 0, 15, Config.DEF_STEP);
         addSlider(root, Config.K_CURVE, "Kelengkungan", 5, 30, Config.DEF_CURVE);
+        addSlider(root, Config.K_WIDTH, "Lebar kartu (%)", 80, 120, Config.DEF_WIDTH);
 
         TextView hint = text("Kelengkungan: di bawah 1.0 = membulat, 1.0 = lurus, di atas 1.0 = runcing.\n"
                 + "Setelah mengubah pengaturan, paksa henti launcher atau restart HP untuk menerapkannya di recent apps.", 13);
@@ -141,7 +142,7 @@ public class SettingsActivity extends Activity {
 
     private String format(String key, int v) {
         if (Config.K_CURVE.equals(key)) return String.format("%.1f", v / 10f);
-        if (Config.K_PEEK.equals(key) || Config.K_STEP.equals(key)) return v + " %";
+        if (Config.K_PEEK.equals(key) || Config.K_STEP.equals(key) || Config.K_WIDTH.equals(key)) return v + " %";
         if (Config.K_RADIUS.equals(key)) return v + " dp";
         return String.valueOf(v);
     }

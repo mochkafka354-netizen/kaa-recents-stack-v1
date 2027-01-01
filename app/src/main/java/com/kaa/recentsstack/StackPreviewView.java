@@ -29,7 +29,7 @@ public class StackPreviewView extends View {
 
         int cards = p.enabled ? p.cards : 1;
         int span = Math.max(1, cards - 1);
-        float cardW = w * 0.55f;
+        float cardW = w * 0.55f * p.widthFactor;
         float cardH = h * 0.78f;
         float cx = w * 0.5f;
         float cy = h * 0.5f;

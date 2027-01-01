@@ -9,6 +9,7 @@ public final class Config {
     public static final String K_PEEK    = "peek";
     public static final String K_STEP    = "step";
     public static final String K_CURVE   = "curve";
+    public static final String K_WIDTH   = "width";
 
     public static final boolean DEF_ENABLED = true;
     public static final int DEF_CARDS  = 4;
@@ -16,6 +17,7 @@ public final class Config {
     public static final int DEF_PEEK   = 22;
     public static final int DEF_STEP   = 5;
     public static final int DEF_CURVE  = 10;
+    public static final int DEF_WIDTH  = 100;
 
     private Config() {}
 }
