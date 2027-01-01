@@ -3,6 +3,9 @@ package com.kaa.recentsstack;
 public final class Config {
     public static final String PREFS = "stack_prefs";
 
+    // true: catat daftar child RecentsView ke logcat (tag KaaStack) untuk debug bayangan
+    public static final boolean DEBUG = false;
+
     public static final String K_ENABLED = "enabled";
     public static final String K_CARDS   = "cards";
     public static final String K_RADIUS  = "radius";

@@ -2,6 +2,7 @@ package com.kaa.recentsstack;
 
 import android.content.SharedPreferences;
 import android.graphics.Outline;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -12,6 +13,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public class StackLayout {
+
+    private static final String TAG = "KaaStack";
 
     static final float GAP = 0.08f;
 
@@ -54,6 +57,7 @@ public class StackLayout {
 
         if (count != lastCount) {
             resetStacked(rv);
+            dumpChildren(rv);
             lastCount = count;
         }
 
@@ -207,13 +211,36 @@ public class StackLayout {
         LAST.clear();
     }
 
+    // view pendamping kartu: background, shadow, scrim. Semuanya harus ikut transform kartu
+    // supaya tidak tertinggal di posisi asli (inilah yang tampil sebagai bayangan hitam).
     private static boolean isBackground(View v) {
-        if (v.getId() == View.NO_ID) return false;
+        String name = entryName(v);
+        if (name == null) return false;
+        name = name.toLowerCase();
+        return name.contains("taskviewbackground")
+                || name.contains("shadow")
+                || name.contains("scrim");
+    }
+
+    private static String entryName(View v) {
+        if (v.getId() == View.NO_ID) return null;
         try {
-            String name = v.getResources().getResourceEntryName(v.getId());
-            return name != null && name.toLowerCase().contains("taskviewbackground");
+            return v.getResources().getResourceEntryName(v.getId());
         } catch (Exception e) {
-            return false;
+            return null;
+        }
+    }
+
+    // debug: catat semua child RecentsView saat jumlahnya berubah, supaya nama view bayangan ketahuan
+    private static void dumpChildren(ViewGroup rv) {
+        if (!Config.DEBUG) return;
+        for (int i = 0; i < rv.getChildCount(); i++) {
+            View c = rv.getChildAt(i);
+            Log.i(TAG, "child " + i + " " + c.getClass().getName()
+                    + " id=" + entryName(c)
+                    + " bounds=" + c.getLeft() + "," + c.getTop() + "," + c.getRight() + "," + c.getBottom()
+                    + " elev=" + c.getElevation()
+                    + " vis=" + c.getVisibility());
         }
     }
 
@@ -234,7 +261,12 @@ public class StackLayout {
                     best = c;
                 }
             }
-            if (best == null) continue;
+            bg.setElevation(0f);
+            bg.setTranslationZ(0f);
+            if (best == null) {
+                bg.setVisibility(View.INVISIBLE);
+                continue;
+            }
             bg.setPivotX(bg.getWidth() / 2f);
             bg.setPivotY(bg.getHeight() / 2f);
             bg.setScaleX(best.getScaleX());
