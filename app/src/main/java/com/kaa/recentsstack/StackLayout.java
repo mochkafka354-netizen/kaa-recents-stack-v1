@@ -6,10 +6,17 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 public class StackLayout {
 
-    // jarak antar kartu di layar, relatif terhadap lebar kartu
     static final float GAP = 0.08f;
+
+    // kartu yang sedang ditumpuk atau disembunyikan oleh modul.
+    // kartu lain tidak disentuh, supaya animasi launcher tidak terganggu.
+    private static final Map<View, Boolean> STACKED = new WeakHashMap<>();
+    private static final Map<View, Boolean> HIDDEN = new WeakHashMap<>();
 
     public static class Params {
         public boolean enabled;
@@ -47,36 +54,32 @@ public class StackLayout {
             float ch = card.getHeight();
             if (cw <= 0 || ch <= 0) continue;
 
-            // posisi pusat kartu saat ini di layar, dari layout asli launcher
             float natCx = card.getLeft() + cw / 2f - scrollX;
             float spacing = cw * (1f + GAP);
-            // k < 0: kartu di kiri fokus, k >= 0: kartu fokus dan kanan
             float k = (natCx - viewCx) / spacing;
 
-            card.setPivotX(cw / 2f);
-            card.setPivotY(ch / 2f);
-            roundCorners(card, radiusPx);
-
             if (k >= 0f) {
-                // fokus dan kanan: posisi asli, hanya dibulatkan
-                card.setVisibility(View.VISIBLE);
-                card.setScaleX(1f);
-                card.setScaleY(1f);
-                card.setTranslationX(0f);
-                card.setTranslationY(0f);
-                card.setAlpha(1f);
-                card.setZ(p.cards + 1);
+                // kartu fokus dan kanan: jangan sentuh kecuali dulu pernah ditumpuk
+                if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
+                if (STACKED.remove(card) != null) {
+                    card.setScaleX(1f);
+                    card.setScaleY(1f);
+                    card.setTranslationX(0f);
+                    card.setTranslationY(0f);
+                    card.setAlpha(1f);
+                    card.setClipToOutline(false);
+                }
                 continue;
             }
 
             float depth = -k;
             if (depth >= p.cards) {
                 card.setVisibility(View.INVISIBLE);
+                HIDDEN.put(card, Boolean.TRUE);
                 continue;
             }
-            card.setVisibility(View.VISIBLE);
+            if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
 
-            // posisi tumpukan untuk lapisan ini
             float dc = Math.min(depth, p.cards - 1);
             float n = dc / span;
             float t = (float) Math.pow(n, p.curve);
@@ -84,17 +87,20 @@ public class StackLayout {
             float stackScale = Math.max(0.3f, 1f - layers * p.stepFrac);
             float stackCx = viewCx - layers * p.peekFrac * cw;
 
-            // blend dari posisi asli ke tumpukan, supaya saat digeser tidak loncat
             float w = Math.min(1f, depth);
             float scale = 1f + (stackScale - 1f) * w;
             float finalCx = natCx + (stackCx - natCx) * w;
 
+            card.setPivotX(cw / 2f);
+            card.setPivotY(ch / 2f);
             card.setScaleX(scale);
             card.setScaleY(scale);
             card.setTranslationX(finalCx - natCx);
             card.setTranslationY(0f);
             card.setAlpha(1f);
             card.setZ(p.cards - dc + 1);
+            roundCorners(card, radiusPx);
+            STACKED.put(card, Boolean.TRUE);
         }
     }
 
