@@ -2,6 +2,8 @@ package com.kaa.recentsstack;
 
 import android.view.ViewGroup;
 
+import java.lang.reflect.Method;
+
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XSharedPreferences;
@@ -11,10 +13,10 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class Hook implements IXposedHookLoadPackage {
 
-    static final String TARGET_PKG    = "com.transsion.XOSLauncher";        // isi package XOS Launcher
+    static final String TARGET_PKG    = "com.transsion.XOSLauncher";
     static final String MODULE_PKG    = "com.kaa.recentsstack";
-    static final String RECENTS_CLASS = "TODO.RecentsView"; // isi dari hasil jadx
-    static final String LAYOUT_METHOD = "updatePageOffsets";
+    static final String RECENTS_CLASS = "com.android.quickstep.views.RecentsView";
+    static final String[] LAYOUT_METHODS = {"updatePageOffsets", "computeScroll"};
 
     private static XSharedPreferences prefs;
     private static StackLayout.Params cached;
@@ -34,25 +36,38 @@ public class Hook implements IXposedHookLoadPackage {
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
         if (!TARGET_PKG.equals(lpparam.packageName)) return;
 
-        Class<?> cls = XposedHelpers.findClassIfExists(RECENTS_CLASS, lpparam.classLoader);
+        final Class<?> cls = XposedHelpers.findClassIfExists(RECENTS_CLASS, lpparam.classLoader);
         if (cls == null) {
             XposedBridge.log("KaaStack: class " + RECENTS_CLASS + " tidak ketemu");
             return;
         }
 
-        XposedHelpers.findAndHookMethod(cls, LAYOUT_METHOD, new XC_MethodHook() {
+        XC_MethodHook hook = new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
                 try {
-                    ViewGroup rv = (ViewGroup) param.thisObject;
+                    if (!cls.isInstance(param.thisObject)) return;
                     StackLayout.Params p = params();
-                    if (p.enabled) StackLayout.apply(rv, p);
-                    else StackLayout.reset(rv);
+                    if (!p.enabled) return;
+                    StackLayout.apply((ViewGroup) param.thisObject, p);
                 } catch (Throwable t) {
                     XposedBridge.log("KaaStack error: " + t);
                 }
             }
-        });
+        };
+
+        for (String name : LAYOUT_METHODS) hookByName(cls, name, hook);
         XposedBridge.log("KaaStack: hook aktif di " + RECENTS_CLASS);
+    }
+
+    // pasang hook ke semua method bernama 'name' di class dan superclass-nya
+    private static void hookByName(Class<?> cls, String name, XC_MethodHook hook) {
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.getName().equals(name)) {
+                    XposedBridge.hookMethod(m, hook);
+                }
+            }
+        }
     }
 }

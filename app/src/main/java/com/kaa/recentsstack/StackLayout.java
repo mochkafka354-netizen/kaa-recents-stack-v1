@@ -8,6 +8,9 @@ import android.view.ViewOutlineProvider;
 
 public class StackLayout {
 
+    // true: task pertama di recents jadi kartu paling depan. Ganti ke false kalau urutannya terbalik.
+    static final boolean FRONT_IS_FIRST = true;
+
     public static class Params {
         public boolean enabled;
         public int cards;
@@ -35,10 +38,13 @@ public class StackLayout {
         float density = rv.getResources().getDisplayMetrics().density;
         float radiusPx = p.radiusDp * density;
         int span = Math.max(1, p.cards - 1);
+        float viewW = rv.getWidth();
+        float viewH = rv.getHeight();
+        int scrollX = rv.getScrollX();
 
-        for (int i = 0; i < count; i++) {
-            View card = rv.getChildAt(i);
-            int depth = (count - 1) - i; // kartu terbaru = depth 0
+        for (int depth = 0; depth < count; depth++) {
+            int idx = FRONT_IS_FIRST ? depth : (count - 1 - depth);
+            View card = rv.getChildAt(idx);
 
             if (depth >= p.cards) {
                 card.setVisibility(View.INVISIBLE);
@@ -46,34 +52,32 @@ public class StackLayout {
             }
             card.setVisibility(View.VISIBLE);
 
+            float cw = card.getWidth();
+            float ch = card.getHeight();
+            if (cw <= 0 || ch <= 0) continue;
+
             float n = depth / (float) span;
             float t = (float) Math.pow(n, p.curve);
-            float k = t * span; // total lapisan relatif untuk kartu ini
+            float k = t * span;
+            float s = Math.max(0.3f, 1f - k * p.stepFrac);
+            float tx = -k * p.peekFrac * cw;
 
-            float w = card.getWidth();
-            float scale = Math.max(0.3f, 1f - k * p.stepFrac);
+            // posisi tujuan pusat kartu di layar
+            float targetCx = viewW / 2f + tx;
+            float targetCy = viewH / 2f;
+            // posisi pusat kartu saat ini di layar (tanpa translasi)
+            float curCx = card.getLeft() + cw / 2f - scrollX;
+            float curCy = card.getTop() + ch / 2f;
 
-            card.setPivotX(w / 2f);
-            card.setPivotY(card.getHeight() / 2f);
-            card.setScaleX(scale);
-            card.setScaleY(scale);
-            card.setTranslationY(0f);
-            card.setTranslationX(-k * p.peekFrac * w); // intipan di sisi kiri
+            card.setPivotX(cw / 2f);
+            card.setPivotY(ch / 2f);
+            card.setScaleX(s);
+            card.setScaleY(s);
+            card.setTranslationX(targetCx - curCx);
+            card.setTranslationY(targetCy - curCy);
             card.setAlpha(1f);
             card.setZ(count - depth);
             roundCorners(card, radiusPx);
-        }
-    }
-
-    public static void reset(ViewGroup rv) {
-        for (int i = 0; i < rv.getChildCount(); i++) {
-            View c = rv.getChildAt(i);
-            c.setScaleX(1f);
-            c.setScaleY(1f);
-            c.setTranslationX(0f);
-            c.setTranslationY(0f);
-            c.setAlpha(1f);
-            c.setClipToOutline(false);
         }
     }
 
