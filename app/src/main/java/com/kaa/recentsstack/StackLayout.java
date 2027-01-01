@@ -50,6 +50,7 @@ public class StackLayout {
 
         for (int i = 0; i < count; i++) {
             View card = rv.getChildAt(i);
+            if (isBackground(card)) continue;
             float cw = card.getWidth();
             float ch = card.getHeight();
             if (cw <= 0 || ch <= 0) continue;
@@ -101,6 +102,49 @@ public class StackLayout {
             card.setZ(p.cards - dc + 1);
             roundCorners(card, radiusPx);
             STACKED.put(card, Boolean.TRUE);
+        }
+        mirrorBackgrounds(rv, scrollX);
+    }
+
+    private static boolean isBackground(View v) {
+        if (v.getId() == View.NO_ID) return false;
+        try {
+            String name = v.getResources().getResourceEntryName(v.getId());
+            return name != null && name.toLowerCase().contains("taskviewbackground");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // view background kartu ikut mengikuti transform kartu terdekatnya
+    private static void mirrorBackgrounds(ViewGroup rv, int scrollX) {
+        int n = rv.getChildCount();
+        for (int i = 0; i < n; i++) {
+            View bg = rv.getChildAt(i);
+            if (!isBackground(bg)) continue;
+
+            float bgCx = bg.getLeft() + bg.getWidth() / 2f - scrollX;
+            View best = null;
+            float bestD = Float.MAX_VALUE;
+            for (int j = 0; j < n; j++) {
+                View c = rv.getChildAt(j);
+                if (c == bg || isBackground(c)) continue;
+                float d = Math.abs(c.getLeft() + c.getWidth() / 2f - scrollX - bgCx);
+                if (d < bestD) {
+                    bestD = d;
+                    best = c;
+                }
+            }
+            if (best == null) continue;
+
+            bg.setPivotX(bg.getWidth() / 2f);
+            bg.setPivotY(bg.getHeight() / 2f);
+            bg.setScaleX(best.getScaleX());
+            bg.setScaleY(best.getScaleY());
+            bg.setTranslationX(best.getTranslationX());
+            bg.setTranslationY(best.getTranslationY());
+            bg.setAlpha(best.getAlpha());
+            bg.setVisibility(best.getVisibility());
         }
     }
 

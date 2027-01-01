@@ -16,7 +16,7 @@ public class Hook implements IXposedHookLoadPackage {
     static final String TARGET_PKG    = "com.transsion.XOSLauncher";
     static final String MODULE_PKG    = "com.kaa.recentsstack";
     static final String RECENTS_CLASS = "com.android.quickstep.views.RecentsView";
-    static final String[] LAYOUT_METHODS = {"updatePageOffsets"};
+    static final String[] LAYOUT_METHODS = {"updatePageOffsets", "computeScroll"};
 
     private static XSharedPreferences prefs;
     private static StackLayout.Params cached;
