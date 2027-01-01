@@ -4,16 +4,31 @@ import android.view.ViewGroup;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XSharedPreferences;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class Hook implements IXposedHookLoadPackage {
 
-    static final String TARGET_PKG = "com.transsion.XOSLauncher"; // cek ulang
-    // GANTI dengan hasil jadx:
-    static final String RECENTS_CLASS = "TODO.RecentsView";
+    static final String TARGET_PKG   = "com.transsion.XOSLauncher";              // isi dengan package XOS Launcher
+    static final String MODULE_PKG   = "com.kaa.recentsstack";
+    static final String RECENTS_CLASS = "TODO.RecentsView";     // isi dari hasil jadx
     static final String LAYOUT_METHOD = "updatePageOffsets";
+
+    private static XSharedPreferences prefs;
+    private static StackLayout.Params cached;
+    private static long lastRead;
+
+    static synchronized StackLayout.Params params() {
+        long now = System.currentTimeMillis();
+        if (cached != null && now - lastRead < 500) return cached;
+        if (prefs == null) prefs = new XSharedPreferences(MODULE_PKG, Config.PREFS);
+        prefs.reload();
+        cached = StackLayout.Params.from(prefs);
+        lastRead = now;
+        return cached;
+    }
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
@@ -29,7 +44,7 @@ public class Hook implements IXposedHookLoadPackage {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
                 try {
-                    StackLayout.apply((ViewGroup) param.thisObject);
+                    StackLayout.apply((ViewGroup) param.thisObject, params());
                 } catch (Throwable t) {
                     XposedBridge.log("KaaStack error: " + t);
                 }

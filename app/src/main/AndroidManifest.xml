@@ -1,9 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="KaaRecentsStack" android:allowBackup="false">
+    <application
+        android:label="KaaRecentsStack"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:allowBackup="false">
+
         <meta-data android:name="xposedmodule" android:value="true"/>
         <meta-data android:name="xposeddescription" android:value="Recent apps bertumpuk ala iPhone untuk XOS Launcher"/>
         <meta-data android:name="xposedminversion" android:value="93"/>
         <meta-data android:name="xposedscope" android:resource="@array/xposedscope"/>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:label="KaaRecentsStack">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
