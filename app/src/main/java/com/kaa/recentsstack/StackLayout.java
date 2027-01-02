@@ -276,37 +276,58 @@ public class StackLayout {
         }
     }
 
+    // view pendamping (bayangan/background) dicocokkan ke kartu yang area-nya paling
+    // banyak tumpang-tindih (rect asli), lalu ditransformasi supaya tepi visualnya
+    // sama persis dengan kartu: posisi, skala, dan urutan Z.
     private static void mirrorBackgrounds(ViewGroup rv, int scrollX) {
         int n = rv.getChildCount();
         for (int i = 0; i < n; i++) {
             View bg = rv.getChildAt(i);
             if (!isBackground(bg)) continue;
-            float bgCx = bg.getLeft() + bg.getWidth() / 2f - scrollX;
+            int bl = bg.getLeft(), br = bg.getRight(), bt = bg.getTop(), bb = bg.getBottom();
+            int bw = bg.getWidth(), bh = bg.getHeight();
+
             View best = null;
-            float bestD = Float.MAX_VALUE;
+            float bestOverlap = 0f;
+            float bestDist = Float.MAX_VALUE;
             for (int j = 0; j < n; j++) {
                 View c = rv.getChildAt(j);
                 if (c == bg || isBackground(c)) continue;
-                float d = Math.abs(c.getLeft() + c.getWidth() / 2f - scrollX - bgCx);
-                if (d < bestD) {
-                    bestD = d;
+                float overlapX = Math.min(br, c.getRight()) - Math.max(bl, c.getLeft());
+                float overlapY = Math.min(bb, c.getBottom()) - Math.max(bt, c.getTop());
+                if (overlapX <= 0 || overlapY <= 0) continue;
+                float overlap = overlapX * overlapY;
+                float dist = Math.abs((c.getLeft() + c.getWidth() / 2f) - (bl + bw / 2f));
+                if (overlap > bestOverlap || (overlap == bestOverlap && dist < bestDist)) {
+                    bestOverlap = overlap;
+                    bestDist = dist;
                     best = c;
                 }
             }
+
             bg.setElevation(0f);
-            bg.setTranslationZ(0f);
-            if (best == null) {
+            if (best == null || bw <= 0 || bh <= 0) {
                 bg.setVisibility(View.INVISIBLE);
                 continue;
             }
-            bg.setPivotX(bg.getWidth() / 2f);
-            bg.setPivotY(bg.getHeight() / 2f);
-            bg.setScaleX(best.getScaleX());
-            bg.setScaleY(best.getScaleY());
-            bg.setTranslationX(best.getTranslationX());
-            bg.setTranslationY(best.getTranslationY());
+
+            int cw = best.getWidth(), ch = best.getHeight();
+            float cSx = best.getScaleX(), cSy = best.getScaleY();
+
+            // pusat visual kartu (setelah transformasi) dalam koordinat rv
+            float cCx = best.getLeft() + cw / 2f + best.getTranslationX();
+            float cCy = best.getTop() + ch / 2f + best.getTranslationY();
+            // pusat bg natural
+            float bCx = bl + bw / 2f;
+            float bCy = bt + bh / 2f;
+
+            bg.setPivotX(bw / 2f);
+            bg.setPivotY(bh / 2f);
+            bg.setScaleX(cSx * cw / bw);
+            bg.setScaleY(cSy * ch / bh);
+            bg.setTranslationX(cCx - bCx);
+            bg.setTranslationY(cCy - bCy);
             bg.setAlpha(best.getAlpha());
-            // bayangan harus selalu DI BAWAH kartunya, supaya tidak menutupi kartu di depannya
             bg.setZ(best.getZ() - 0.5f);
             bg.setVisibility(best.getVisibility());
         }
