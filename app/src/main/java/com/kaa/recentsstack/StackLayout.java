@@ -172,18 +172,48 @@ public class StackLayout {
 
     // kartu depan: nama + ikon. kartu belakang: hanya ikon (nama disembunyikan).
     private static void applyTitles(ViewGroup rv, int scrollX, float viewCx) {
+        // kartu yang paling dekat ke tengah layar = kartu paling depan
+        View focusCard = null;
+        float bestFocus = Float.MAX_VALUE;
+        int n = rv.getChildCount();
+        for (int i = 0; i < n; i++) {
+            View c = rv.getChildAt(i);
+            if (isBackground(c)) continue;
+            float ocx = c.getLeft() + c.getWidth() / 2f + c.getTranslationX() - scrollX;
+            float d = Math.abs(ocx - viewCx);
+            if (d < bestFocus) {
+                bestFocus = d;
+                focusCard = c;
+            }
+        }
+
         ArrayList<View> titles = new ArrayList<>();
         collectTitles(rv, titles);
         for (View title : titles) {
-            View owner = title;
-            while (owner.getParent() instanceof View && owner.getParent() != rv) {
-                owner = (View) owner.getParent();
+            // posisi nama dalam koordinat rv (tidak bergantung struktur induknya)
+            float tx = 0f;
+            View v = title;
+            while (v != null && v != rv && v.getParent() instanceof View) {
+                tx += v.getX();
+                v = (View) v.getParent();
             }
-            if (owner.getParent() != rv) continue;
+            float tCx = tx + title.getWidth() / 2f;
 
-            float ocx = owner.getLeft() + owner.getWidth() / 2f + owner.getTranslationX() - scrollX;
-            boolean focus = Math.abs(ocx - viewCx) < owner.getWidth() * 0.5f;
-            float alpha = focus ? 1f : 0f;
+            // kartu pemilik nama = kartu yang pusatnya paling dekat dengan nama
+            View owner = null;
+            float bestD = Float.MAX_VALUE;
+            for (int i = 0; i < n; i++) {
+                View c = rv.getChildAt(i);
+                if (isBackground(c)) continue;
+                float d = Math.abs((c.getLeft() + c.getWidth() / 2f) - tCx);
+                if (d < bestD) {
+                    bestD = d;
+                    owner = c;
+                }
+            }
+
+            // hanya nama kartu paling depan yang tampil
+            float alpha = (owner != null && owner == focusCard) ? 1f : 0f;
             setTextAlpha(title, alpha);
         }
     }
