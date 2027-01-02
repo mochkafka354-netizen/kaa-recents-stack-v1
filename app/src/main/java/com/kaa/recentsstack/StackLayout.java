@@ -8,7 +8,9 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.TextView;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -83,6 +85,7 @@ public class StackLayout {
 
             if (k >= 0.5f) {
                 // kartu kanan: posisi asli
+                setCardBg(card, true);
                 if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
                 if (STACKED.remove(card) != null) {
                     LAST.remove(card);
@@ -114,6 +117,7 @@ public class StackLayout {
                 card.setZ(p.cards + 2);
                 roundCorners(card, radiusPx);
                 hideLeaves(card, 1f);
+                setCardBg(card, true);
                 STACKED.put(card, Boolean.TRUE);
                 LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
                 continue;
@@ -147,11 +151,50 @@ public class StackLayout {
             card.setZ(p.cards - dc + 1);
             roundCorners(card, radiusPx);
             hideLeaves(card, 0f);
+            setCardBg(card, false);
             STACKED.put(card, Boolean.TRUE);
             LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
         }
         mirrorBackgrounds(rv, scrollX);
         applyTitles(rv, scrollX, viewCx);
+    }
+
+    // background asli kartu ada DI DALAM kartu (field mBackgroundView / mBackGroundIv di TrTaskView),
+    // bukan sibling di RecentsView. Di sini di-show/hide lewat reflection.
+    private static final String[] BG_FIELD_NAMES = {"mBackgroundView", "mBackGroundIv"};
+    private static final Map<Class<?>, Field[]> BG_FIELD_CACHE = new HashMap<>();
+
+    private static Field[] bgFields(Class<?> cls) {
+        Field[] cached = BG_FIELD_CACHE.get(cls);
+        if (cached != null) return cached;
+        Field[] found = new Field[BG_FIELD_NAMES.length];
+        for (int i = 0; i < BG_FIELD_NAMES.length; i++) {
+            for (Class<?> c = cls; c != null && found[i] == null; c = c.getSuperclass()) {
+                try {
+                    Field f = c.getDeclaredField(BG_FIELD_NAMES[i]);
+                    f.setAccessible(true);
+                    found[i] = f;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        BG_FIELD_CACHE.put(cls, found);
+        return found;
+    }
+
+    private static void setCardBg(View card, boolean show) {
+        for (Field f : bgFields(card.getClass())) {
+            if (f == null) continue;
+            try {
+                Object o = f.get(card);
+                if (o instanceof View) {
+                    View bgv = (View) o;
+                    int vis = show ? View.VISIBLE : View.INVISIBLE;
+                    if (bgv.getVisibility() != vis) bgv.setVisibility(vis);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     // atur alpha semua view "daun" di dalam kartu (selain ikon dan teks).
