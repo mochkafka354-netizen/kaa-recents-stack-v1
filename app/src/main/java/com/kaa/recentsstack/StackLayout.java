@@ -167,6 +167,7 @@ public class StackLayout {
     private static Field[] bgFields(Class<?> cls) {
         Field[] cached = BG_FIELD_CACHE.get(cls);
         if (cached != null) return cached;
+        if (Config.DEBUG) XposedBridge.log(TAG + " bgFields cari di " + cls.getName());
         Field[] found = new Field[BG_FIELD_NAMES.length];
         for (int i = 0; i < BG_FIELD_NAMES.length; i++) {
             for (Class<?> c = cls; c != null && found[i] == null; c = c.getSuperclass()) {
@@ -176,6 +177,11 @@ public class StackLayout {
                     found[i] = f;
                 } catch (Throwable ignored) {
                 }
+            }
+        }
+        if (Config.DEBUG) {
+            for (int i = 0; i < found.length; i++) {
+                XposedBridge.log(TAG + " field " + BG_FIELD_NAMES[i] + " = " + (found[i] != null ? "KETEMU" : "tidak ada"));
             }
         }
         BG_FIELD_CACHE.put(cls, found);
