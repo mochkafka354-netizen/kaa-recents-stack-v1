@@ -8,9 +8,7 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.TextView;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -85,7 +83,7 @@ public class StackLayout {
 
             if (k >= 0.5f) {
                 // kartu kanan: posisi asli
-                setCardBg(card, true);
+                setSnapshot(card, 1f, 0);
                 if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
                 if (STACKED.remove(card) != null) {
                     LAST.remove(card);
@@ -117,7 +115,7 @@ public class StackLayout {
                 card.setZ(p.cards + 2);
                 roundCorners(card, radiusPx);
                 hideLeaves(card, 1f);
-                setCardBg(card, true);
+                setSnapshot(card, 1f, 0);
                 STACKED.put(card, Boolean.TRUE);
                 LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
                 continue;
@@ -151,7 +149,7 @@ public class StackLayout {
             card.setZ(p.cards - dc + 1);
             roundCorners(card, radiusPx);
             hideLeaves(card, 0f);
-            setCardBg(card, false);
+            setSnapshot(card, 0f, 0);
             STACKED.put(card, Boolean.TRUE);
             LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
         }
@@ -159,47 +157,14 @@ public class StackLayout {
         applyTitles(rv, scrollX, viewCx);
     }
 
-    // background asli kartu ada DI DALAM kartu (field mBackgroundView / mBackGroundIv di TrTaskView),
-    // bukan sibling di RecentsView. Di sini di-show/hide lewat reflection.
-    private static final String[] BG_FIELD_NAMES = {"mBackgroundView", "mBackGroundIv"};
-    private static final Map<Class<?>, Field[]> BG_FIELD_CACHE = new HashMap<>();
-
-    private static Field[] bgFields(Class<?> cls) {
-        Field[] cached = BG_FIELD_CACHE.get(cls);
-        if (cached != null) return cached;
-        if (Config.DEBUG) XposedBridge.log(TAG + " bgFields cari di " + cls.getName());
-        Field[] found = new Field[BG_FIELD_NAMES.length];
-        for (int i = 0; i < BG_FIELD_NAMES.length; i++) {
-            for (Class<?> c = cls; c != null && found[i] == null; c = c.getSuperclass()) {
-                try {
-                    Field f = c.getDeclaredField(BG_FIELD_NAMES[i]);
-                    f.setAccessible(true);
-                    found[i] = f;
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-        if (Config.DEBUG) {
-            for (int i = 0; i < found.length; i++) {
-                XposedBridge.log(TAG + " field " + BG_FIELD_NAMES[i] + " = " + (found[i] != null ? "KETEMU" : "tidak ada"));
-            }
-        }
-        BG_FIELD_CACHE.put(cls, found);
-        return found;
-    }
-
-    private static void setCardBg(View card, boolean show) {
-        for (Field f : bgFields(card.getClass())) {
-            if (f == null) continue;
-            try {
-                Object o = f.get(card);
-                if (o instanceof View) {
-                    View bgv = (View) o;
-                    int vis = show ? View.VISIBLE : View.INVISIBLE;
-                    if (bgv.getVisibility() != vis) bgv.setVisibility(vis);
-                }
-            } catch (Throwable ignored) {
-            }
+    // wadah screenshot kartu (FrameLayout id=snapshotContainer, 660x1606 di log)
+    private static void setSnapshot(View v, float alpha, int depth) {
+        if (depth > 3 || !(v instanceof ViewGroup)) return;
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if ("snapshotContainer".equals(entryName(c))) c.setAlpha(alpha);
+            setSnapshot(c, alpha, depth + 1);
         }
     }
 
