@@ -92,6 +92,7 @@ public class StackLayout {
                     card.setTranslationY(0f);
                     card.setAlpha(1f);
                     card.setClipToOutline(false);
+                    hideLeaves(card, 1f);
                 }
                 continue;
             }
@@ -112,6 +113,7 @@ public class StackLayout {
                 card.setAlpha(1f);
                 card.setZ(p.cards + 2);
                 roundCorners(card, radiusPx);
+                hideLeaves(card, 1f);
                 STACKED.put(card, Boolean.TRUE);
                 LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
                 continue;
@@ -144,11 +146,28 @@ public class StackLayout {
             card.setAlpha(1f);
             card.setZ(p.cards - dc + 1);
             roundCorners(card, radiusPx);
+            hideLeaves(card, 0f);
             STACKED.put(card, Boolean.TRUE);
             LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
         }
         mirrorBackgrounds(rv, scrollX);
         applyTitles(rv, scrollX, viewCx);
+    }
+
+    // atur alpha semua view "daun" di dalam kartu (selain ikon dan teks).
+    // dipakai untuk mematikan bayangan/dekorasi di kartu belakang.
+    private static void hideLeaves(View v, float alpha) {
+        if (!(v instanceof ViewGroup)) return;
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c instanceof TextView || c instanceof android.widget.ImageView) continue;
+            if (c instanceof ViewGroup) {
+                hideLeaves(c, alpha);
+            } else {
+                c.setAlpha(alpha);
+            }
+        }
     }
 
     // kartu depan: nama + ikon. kartu belakang: hanya ikon (nama disembunyikan).
@@ -287,6 +306,8 @@ public class StackLayout {
             bg.setTranslationX(best.getTranslationX());
             bg.setTranslationY(best.getTranslationY());
             bg.setAlpha(best.getAlpha());
+            // bayangan harus selalu DI BAWAH kartunya, supaya tidak menutupi kartu di depannya
+            bg.setZ(best.getZ() - 0.5f);
             bg.setVisibility(best.getVisibility());
         }
     }
