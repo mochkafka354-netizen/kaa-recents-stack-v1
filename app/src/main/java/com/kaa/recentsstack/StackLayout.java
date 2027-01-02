@@ -326,57 +326,22 @@ public class StackLayout {
     // view pendamping (bayangan/background) dicocokkan ke kartu yang area-nya paling
     // banyak tumpang-tindih (rect asli), lalu ditransformasi supaya tepi visualnya
     // sama persis dengan kartu: posisi, skala, dan urutan Z.
+    // Nonaktifkan view pendamping yang menggambar shadow/scrim terpisah.
+    // Mentransformasikan view ini secara terpisah dari TaskView dapat meninggalkan
+    // siluet di posisi lama saat RecentsView melakukan scroll/re-layout.
     private static void mirrorBackgrounds(ViewGroup rv, int scrollX) {
-        int n = rv.getChildCount();
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < rv.getChildCount(); i++) {
             View bg = rv.getChildAt(i);
             if (!isBackground(bg)) continue;
-            int bl = bg.getLeft(), br = bg.getRight(), bt = bg.getTop(), bb = bg.getBottom();
-            int bw = bg.getWidth(), bh = bg.getHeight();
 
-            View best = null;
-            float bestOverlap = 0f;
-            float bestDist = Float.MAX_VALUE;
-            for (int j = 0; j < n; j++) {
-                View c = rv.getChildAt(j);
-                if (c == bg || isBackground(c)) continue;
-                float overlapX = Math.min(br, c.getRight()) - Math.max(bl, c.getLeft());
-                float overlapY = Math.min(bb, c.getBottom()) - Math.max(bt, c.getTop());
-                if (overlapX <= 0 || overlapY <= 0) continue;
-                float overlap = overlapX * overlapY;
-                float dist = Math.abs((c.getLeft() + c.getWidth() / 2f) - (bl + bw / 2f));
-                if (overlap > bestOverlap || (overlap == bestOverlap && dist < bestDist)) {
-                    bestOverlap = overlap;
-                    bestDist = dist;
-                    best = c;
-                }
-            }
-
+            // Jangan ikutkan shadow/scrim sebagai layer visual kedua.
+            bg.setAlpha(0f);
             bg.setElevation(0f);
-            if (best == null || bw <= 0 || bh <= 0) {
-                bg.setVisibility(View.INVISIBLE);
-                continue;
-            }
-
-            int cw = best.getWidth(), ch = best.getHeight();
-            float cSx = best.getScaleX(), cSy = best.getScaleY();
-
-            // pusat visual kartu (setelah transformasi) dalam koordinat rv
-            float cCx = best.getLeft() + cw / 2f + best.getTranslationX();
-            float cCy = best.getTop() + ch / 2f + best.getTranslationY();
-            // pusat bg natural
-            float bCx = bl + bw / 2f;
-            float bCy = bt + bh / 2f;
-
-            bg.setPivotX(bw / 2f);
-            bg.setPivotY(bh / 2f);
-            bg.setScaleX(cSx * cw / bw);
-            bg.setScaleY(cSy * ch / bh);
-            bg.setTranslationX(cCx - bCx);
-            bg.setTranslationY(cCy - bCy);
-            bg.setAlpha(best.getAlpha());
-            bg.setZ(best.getZ() - 0.5f);
-            bg.setVisibility(best.getVisibility());
+            bg.setTranslationX(0f);
+            bg.setTranslationY(0f);
+            bg.setScaleX(1f);
+            bg.setScaleY(1f);
+            bg.setVisibility(View.INVISIBLE);
         }
     }
 
