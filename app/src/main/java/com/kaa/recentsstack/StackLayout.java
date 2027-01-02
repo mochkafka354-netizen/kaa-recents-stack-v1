@@ -83,7 +83,7 @@ public class StackLayout {
 
             if (k >= 0.5f) {
                 // kartu kanan: posisi asli
-                setSnapshot(card, 1f, 0);
+                setNamedBg(card, false, 0);
                 if (HIDDEN.remove(card) != null) card.setVisibility(View.VISIBLE);
                 if (STACKED.remove(card) != null) {
                     LAST.remove(card);
@@ -115,7 +115,7 @@ public class StackLayout {
                 card.setZ(p.cards + 2);
                 roundCorners(card, radiusPx);
                 hideLeaves(card, 1f);
-                setSnapshot(card, 1f, 0);
+                setNamedBg(card, false, 0);
                 STACKED.put(card, Boolean.TRUE);
                 LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
                 continue;
@@ -149,7 +149,7 @@ public class StackLayout {
             card.setZ(p.cards - dc + 1);
             roundCorners(card, radiusPx);
             hideLeaves(card, 0f);
-            setSnapshot(card, 0f, 0);
+            setNamedBg(card, true, 0);
             STACKED.put(card, Boolean.TRUE);
             LAST.put(card, new float[]{finalCx - natCx, 0f, sx});
         }
@@ -157,14 +157,17 @@ public class StackLayout {
         applyTitles(rv, scrollX, viewCx);
     }
 
-    // wadah screenshot kartu (FrameLayout id=snapshotContainer, 660x1606 di log)
-    private static void setSnapshot(View v, float alpha, int depth) {
-        if (depth > 3 || !(v instanceof ViewGroup)) return;
-        ViewGroup g = (ViewGroup) v;
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View c = g.getChildAt(i);
-            if ("snapshotContainer".equals(entryName(c))) c.setAlpha(alpha);
-            setSnapshot(c, alpha, depth + 1);
+    // view background kartu di launcher: mis. flipTaskViewBackground (dari log).
+    // dipakai visibility supaya tidak gampang dikembalikan launcher lewat alpha.
+    private static void setNamedBg(View v, boolean hidden, int depth) {
+        if (depth > 5) return;
+        String name = entryName(v);
+        if (name != null && name.toLowerCase().contains("taskviewbackground")) {
+            v.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) setNamedBg(g.getChildAt(i), hidden, depth + 1);
         }
     }
 
